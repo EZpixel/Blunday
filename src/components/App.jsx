@@ -221,26 +221,41 @@ export default function App() {
             }
         }
 
-        function onTouchStart(e) {
+        // ── Touch input ───────────────────────────────────────────────────────
+        // The newest finger still on the screen steers. A thumb often presses
+        // one side before the other has lifted (or a gripping finger rests on
+        // the screen), so following the first finger would ignore the new press.
+        let heldTouches = []; // identifiers, oldest first
+
+        function steerWithNewestTouch(e) {
+            const touches = Array.from(e.touches);
+            heldTouches = heldTouches.filter(id => touches.some(t => t.identifier === id));
+            const newest = heldTouches[heldTouches.length - 1];
+            const touch = touches.find(t => t.identifier === newest);
+            if (!touch) {
+                engine.clearDragTarget();
+                return;
+            }
             if (engine.getSnapshot().gameState !== 'running') return;
             if (!wrapperRef.current) return;
             const rect = wrapperRef.current.getBoundingClientRect();
-            engine.setDragTargetFromClient(e.touches[0].clientX, rect.left, rect.width);
-            e.preventDefault();
+            engine.setDragTargetFromClient(touch.clientX, rect.left, rect.width);
+        }
+
+        function onTouchStart(e) {
+            // Tracked in every state, so a finger already down when a run starts still counts
+            for (const t of e.changedTouches) heldTouches.push(t.identifier);
+            steerWithNewestTouch(e);
+            if (engine.getSnapshot().gameState === 'running') e.preventDefault();
         }
 
         function onTouchMove(e) {
-            if (engine.getSnapshot().gameState !== 'running') return;
-            if (!wrapperRef.current) return;
-            const rect = wrapperRef.current.getBoundingClientRect();
-            engine.setDragTargetFromClient(e.touches[0].clientX, rect.left, rect.width);
-            e.preventDefault();
+            steerWithNewestTouch(e);
+            if (engine.getSnapshot().gameState === 'running') e.preventDefault();
         }
 
         function onTouchEnd(e) {
-            if (e.touches.length === 0) {
-                engine.clearDragTarget();
-            }
+            steerWithNewestTouch(e);
         }
 
         const wrapper = wrapperRef.current;
