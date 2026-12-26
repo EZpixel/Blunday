@@ -24,6 +24,14 @@ allprojects {
     }
 }
 
+// Capacitor regenerates this module with a flatDir repository, which Gradle warns about.
+// It only serves .aar files bundled in Cordova plugins, and the app has no Cordova plugins.
+project(':capacitor-cordova-android-plugins') {
+    afterEvaluate {
+        repositories.removeIf { it instanceof FlatDirectoryArtifactRepository }
+    }
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
